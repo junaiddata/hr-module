@@ -597,6 +597,17 @@
                                value="{{ employee.contact_number|default:'' }}" required>
                     </div>
                 </div>
+
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-building"></i> Office Contact Number
+                        </label>
+                        <input type="text" name="office_contact_number" class="form-control"
+                               maxlength="20" placeholder="+971 X XXX XXXX"
+                               value="{{ employee.office_contact_number|default:'' }}">
+                    </div>
+                </div>
             </div>
         </div>
         
@@ -637,7 +648,14 @@
                                value="{{ employee.designation|default:'' }}" required>
                     </div>
                 </div>
-                
+                 <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="form-label">Machine ID</label>
+                        <input type="text" name="machine_id" class="form-control"
+                               placeholder="ID on attendance machine"
+                               value="{{ employee.machine_id|default:'' }}">
+                    </div>
+                </div>
                 <div class="col-md-4">
                     <div class="form-group">
                         <label class="form-label">

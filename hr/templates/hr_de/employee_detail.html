@@ -416,6 +416,13 @@
                             </span>
                         </div>
                         <div class="ed-info-row">
+                            <span class="ed-info-label">Office Contact Number</span>
+                            <span class="ed-info-value">
+                                {{ employee.office_contact_number|default:"—" }}
+                                {% if employee.office_contact_number %}<button class="copy-btn" data-copy="{{ employee.office_contact_number }}" title="Copy"><i class="far fa-copy"></i></button>{% endif %}
+                            </span>
+                        </div>
+                        <div class="ed-info-row">
                             <span class="ed-info-label">Email Address
                                 <span class="info-tip tip-left" tabindex="0"><i class="fas fa-info"></i><span class="info-tip-text">Taken from the linked login account. Add a login on the Edit screen to set it.</span></span>
                             </span>
@@ -688,6 +695,28 @@
             {% endwith %}
         </div>
     </div>
+
+    {% if company_splits %}
+    <!-- Company-wise Salary Split -->
+    <div class="ed-card">
+        <div class="ed-card-header">
+            <h2 class="ed-card-title">
+                Company-wise Salary Split
+                <span class="info-tip" tabindex="0"><i class="fas fa-info"></i><span class="info-tip-text">How the monthly gross salary is shared between companies. Set on the Edit screen.</span></span>
+            </h2>
+        </div>
+        <div class="ed-card-body">
+            <div class="ed-info-grid">
+                {% for c in company_splits %}
+                <div class="ed-info-row">
+                    <span class="ed-info-label">{{ c.mol.mol }}{% if c.is_primary %} (Primary){% endif %} — {{ c.percentage|floatformat:"-2" }}%</span>
+                    <span class="ed-info-value">AED {{ c.amount|floatformat:2 }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Bank Details -->
     <div class="ed-card">

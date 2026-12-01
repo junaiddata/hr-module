@@ -105,6 +105,7 @@
                 <div>
                     <div class="ta-name">{{ r.employee.emp_name }}</div>
                     <div class="ta-desig">{{ r.employee.designation|default:"—" }}</div>
+                    {% if r.check_in or r.check_out %}<div class="ta-desig">In {{ r.check_in|time:"H:i"|default:"—" }} · Out {{ r.check_out|time:"H:i"|default:"—" }}</div>{% endif %}
                 </div>
             </div>
 

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Employee, ChangeLog, Leave, Mol, Notification, NotificationComment, Role, SalaryStructure, PayrollRun, PayrollEntry, Vehicle, VehicleService, ManagementMember, TravelRecord, CountryVisa, CompanyProperty, PropertyCategory, Memo, MemoType, LabourCampRentalAgreement
+from .models import Employee, ChangeLog, Leave, Mol, Notification, NotificationComment, Role, SalaryStructure, PayrollRun, PayrollEntry, Vehicle, VehicleService, ManagementMember, TravelRecord, CountryVisa, CompanyProperty, PropertyCategory, Memo, MemoType, LabourCampRentalAgreement,AttendancePunch
 
 admin.site.register(Employee)
 admin.site.register(ChangeLog)
@@ -8,7 +8,7 @@ admin.site.register(Role)
 admin.site.register(SalaryStructure)
 admin.site.register(PayrollRun)
 admin.site.register(PayrollEntry)
-
+admin.site.register(AttendancePunch)
 
 @admin.register(Vehicle)
 class VehicleAdmin(admin.ModelAdmin):

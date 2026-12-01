@@ -110,6 +110,7 @@ td.cell.drop-hover { outline: 2px dashed var(--accent-primary); outline-offset: 
 td.cell:not(.st-empty):hover .fill-handle { display: block; }
 td.cell.fill-preview { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 td.cell.fill-source  { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+td.cell.missing-punch { box-shadow: inset 0 -3px 0 #f59e0b; }
 
 .cell.st-present  { background: rgba(16,185,129,.16); color: #059669; }
 .cell.st-absent   { background: rgba(239,68,68,.16);  color: #dc2626; }
@@ -146,6 +147,9 @@ td.cell.fill-source  { outline: 2px solid var(--accent-primary); outline-offset:
 .cm-item:hover { background: var(--bg-tertiary); }
 .cm-dot { width: 12px; height: 12px; border-radius: 4px; flex-shrink: 0; }
 .cm-sep { height: 1px; background: var(--border-color); margin: .3rem 0; }
+.cm-info { padding: .3rem .55rem .5rem; border-bottom: 1px solid var(--border-color); margin-bottom: .3rem; font-size: .82rem; color: var(--text-primary); }
+.cm-info-name { font-weight: 700; margin-bottom: .2rem; }
+.cm-info-row { display: flex; justify-content: space-between; gap: 1rem; }
 
 .empty-state { text-align: center; padding: 3rem; color: var(--text-tertiary); }
 .empty-state i { font-size: 2.2rem; display: block; margin-bottom: .6rem; }
@@ -250,10 +254,12 @@ td.cell.fill-source  { outline: 2px solid var(--accent-primary); outline-offset:
                         <div class="emp-meta">{{ row.employee.emp_id }}{% if row.employee.designation %} · {{ row.employee.designation }}{% endif %}</div>
                     </td>
                     {% for c in row.cells %}
-                    <td class="cell st-{{ c.status|default:'empty' }} src-{{ c.source|default:'none' }}{% if c.is_today %} is-today{% endif %}"
+                    <td class="cell{% if c.missing %} missing-punch{% endif %} st-{{ c.status|default:'empty' }} src-{{ c.source|default:'none' }}{% if c.is_today %} is-today{% endif %}"
+
                         data-emp="{{ row.employee.id }}" data-day="{{ c.day }}"
                         data-status="{{ c.status }}" data-leave="{{ c.leave_type }}"
-                        title="{{ row.employee.emp_name }} — {{ c.day }}{% if c.leave_type %} · {{ c.leave_type }}{% endif %}{% if c.check_in %} · in {{ c.check_in|time:'H:i' }}{% endif %}">
+                        data-name="{{ row.employee.emp_name }}" data-in="{{ c.check_in|time:'H:i' }}" data-out="{{ c.check_out|time:'H:i' }}"
+                        title="{{ row.employee.emp_name }} — {{ c.day }}{% if c.leave_type %} · {{ c.leave_type }}{% endif %}{% if c.check_in %} · in {{ c.check_in|time:'H:i' }}{% endif %} {% if c.check_out %} · out {{ c.check_out|time:'H:i' }}{% endif %}">
                         <span class="mk">{% include 'hr_de/attendance/_marker.html' with c=c %}</span>
                         <span class="fill-handle" title="Drag across the row to fill this value"></span>
                     </td>
@@ -339,6 +345,12 @@ function applyCellVisual(td, status, leave) {
     td.querySelector('.mk').textContent = markerFor(status, leave);
 }
 
+// Clearing a cell deletes the record on the server, so drop its times too
+function forgetTimes(td) {
+    td.dataset.in  = '';
+    td.dataset.out = '';
+}
+
 function recomputeRow(td) {
     const tr = td.closest('tr');
     let p = 0, l = 0, a = 0;
@@ -369,6 +381,7 @@ function saveCell(td, status, leave) {
     .then(r => r.json())
     .then(data => {
         if (data.status === 'success') {
+            if (!status) forgetTimes(td);
             toast(status ? 'Saved' : 'Cleared');
         } else {
             applyCellVisual(td, prev.status, prev.leave); recomputeRow(td);
@@ -407,7 +420,7 @@ document.querySelectorAll('td.cell').forEach(td => {
 const menu = document.getElementById('cellMenu');
 let menuPick = null;   // callback(status, leave) for the current menu
 
-const LEAVE_TYPES = [{% for lt in leave_types %}"{{ lt.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+const LEAVE_TYPES = [{% for lt in leave_types %} "{{ lt.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
 
 function buildMenu(title) {
     let html = `<div class="cm-title">${title || 'Set status'}</div>`;
@@ -437,14 +450,37 @@ function buildMenu(title) {
     });
 }
 
-function openMenuAt(x, y, title, pick) {
+// Name, day and punch times at the top of a cell's menu (touch screens have no hover tooltip).
+// Uses textContent so names are never treated as HTML.
+function cellInfo(td) {
+    const box = document.createElement('div');
+    box.className = 'cm-info';
+    const add = (parent, cls, text) => {
+        const el = document.createElement('div');
+        el.className = cls;
+        el.textContent = text;
+        parent.appendChild(el);
+        return el;
+    };
+    add(box, 'cm-info-name', td.dataset.name + ' — ' + td.dataset.day);
+    [['In', td.dataset.in], ['Out', td.dataset.out]].forEach(([label, value]) => {
+        const row = add(box, 'cm-info-row', '');
+        add(row, '', label);
+        add(row, '', value || '—');
+    });
+    return box;
+}
+
+function openMenuAt(x, y, title, pick, info) {
     buildMenu(title);
+    if (info) menu.prepend(info);
     menuPick = pick;
     menu.classList.add('open');
     const mw = menu.offsetWidth, mh = menu.offsetHeight;
     let left = x, top = y;
     if (left + mw > window.innerWidth - 10) left = window.innerWidth - mw - 10;
     if (top + mh > window.innerHeight - 10) top = y - mh;
+    if (top < 10) top = 10;   // keep the top of the menu on small screens
     menu.style.left = (left + window.scrollX) + 'px';
     menu.style.top  = (top + window.scrollY) + 'px';
 }
@@ -456,7 +492,7 @@ document.querySelectorAll('td.cell').forEach(td => {
         if (e.target.closest('.fill-handle')) return;   // handle is for filling, not editing
         e.stopPropagation();
         const r = td.getBoundingClientRect();
-        openMenuAt(r.left, r.bottom + 2, 'Set status', (s, l) => saveCell(td, s, l));
+        openMenuAt(r.left, r.bottom + 2, 'Set status', (s, l) => saveCell(td, s, l), cellInfo(td));
     });
 });
 
@@ -514,6 +550,7 @@ function applyDay(day, status, leave) {
     .then(r => r.json())
     .then(data => {
         if (data.status === 'success') {
+            if (!status) targets.forEach(forgetTimes);
             let msg = (status ? 'Marked ' : 'Cleared ') + empIds.length + ' employee' + (empIds.length !== 1 ? 's' : '');
             if (data.skipped) msg += ' (' + data.skipped + ' already filled — skipped)';
             toast(msg);

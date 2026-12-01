@@ -100,6 +100,7 @@
                         Checked in
                         <div class="done-sub">
                             {% if todays.check_in %}at {{ todays.check_in|time:"h:i A" }}{% else %}today{% endif %}
+                            {% if todays.check_out %} · out {{ todays.check_out|time:"h:i A" }}{% endif %}
                         </div>
                     </div>
                 </div>
@@ -143,6 +144,7 @@
                 {% endif %}
             </span>
             {% if a.check_in %}<span class="hist-time"><i class="fas fa-arrow-right-to-bracket"></i> {{ a.check_in|time:"h:i A" }}</span>{% endif %}
+            {% if a.check_out %}<span class="hist-time"><i class="fas fa-arrow-right-from-bracket"></i> {{ a.check_out|time:"h:i A" }}</span>{% endif %}
         </div>
         {% empty %}
         <div class="hist-empty">No attendance records yet. Your check-ins will appear here.</div>

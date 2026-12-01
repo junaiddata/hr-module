@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from. import attendance_sync
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -120,6 +121,7 @@ urlpatterns = [
     path('attendance/cell-update/', views.attendance_cell_update, name='attendance_cell_update'),
     path('attendance/bulk-update/', views.attendance_bulk_update, name='attendance_bulk_update'),
     path('attendance/day-update/',  views.attendance_day_update,  name='attendance_day_update'),
+    path('attendance/punch-sync/',  attendance_sync.punch_sync,   name='attendance_punch_sync'),
 
     # HR: salary structure per employee
     path('employee/<int:emp_pk>/salary-structure/', views.salary_structure, name='salary_structure'),

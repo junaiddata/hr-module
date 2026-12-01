@@ -227,7 +227,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Dubai'
 
 USE_I18N = True
 
@@ -262,3 +263,6 @@ DEFAULT_FROM_EMAIL = 'noreply@example.com'
 # EMAIL_USE_TLS = True
 # EMAIL_HOST_USER = 'your_email@gmail.com'
 # EMAIL_HOST_PASSWORD = 'your_app_password'
+
+PUNCH_SYNC_KEY = config('PUNCH_SYNC_KEY', default='')
+PUNCH_SYNC_START_DATE = config('PUNCH_SYNC_START_DATE', default='2026-11-01')

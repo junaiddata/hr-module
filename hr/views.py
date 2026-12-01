@@ -254,16 +254,25 @@ def employee_create(request):
                 'countries': countries,
                 'departments': Department.objects.all().order_by('name'),
             })
-
+        new_machine_id = (data.get('machine_id') or '').strip() or None
+        if new_machine_id and Employee.objects.filter(machine_id=new_machine_id).exists():
+            messages.error(request, f"Machine ID '{new_machine_id}' is already assigned.")
+            return render(request, 'hr_de/employee_form_raw.html', {
+                'mols': Mol.objects.all(),
+                'countries': countries,
+                'departments': Department.objects.all().order_by('name'),
+            })
         dept_obj = Department.objects.filter(pk=data.get('department')).first()
         employee = Employee.objects.create(
             emp_name=data.get('emp_name'),
             emp_id=new_emp_id,
+            machine_id=new_machine_id,
             photo=files.get('photo'),
             dob=parse_date(data.get('dob')),
             gender=data.get('gender', 'M'),
             nationality=data.get('nationality', 'Indian'),
             contact_number=data.get('contact_number'),
+            office_contact_number=(data.get('office_contact_number') or '').strip() or None,
             department=dept_obj,
             designation=data.get('designation'),
             mol=mol_instance,
@@ -391,13 +400,20 @@ def employee_edit(request, pk):
         if Employee.objects.filter(emp_id__iexact=upd_emp_id).exclude(pk=employee.pk).exists():
             messages.error(request, f"Employee ID '{upd_emp_id}' already belongs to another employee. No changes were saved.")
             return redirect('employee_edit', pk=employee.pk)
-
+        
+        new_machine_id = (data.get('machine_id') or '').strip() or None
+        if new_machine_id and Employee.objects.filter(machine_id=new_machine_id).exclude(pk=employee.pk).exists():
+            messages.error(request, f"Machine ID '{new_machine_id}' is already assigned. No changes were saved.")
+            return redirect('employee_edit', pk=employee.pk)
+        
+        employee.machine_id = new_machine_id
         employee.emp_name = data.get('emp_name')
         employee.emp_id = upd_emp_id
         employee.dob = parse_date(data.get('dob'))
         employee.gender = data.get('gender')
         employee.nationality = data.get('nationality')
         employee.contact_number = data.get('contact_number')
+        employee.office_contact_number = (data.get('office_contact_number') or '').strip() or None
         dept_obj = Department.objects.filter(pk=data.get('department')).first()
         employee.department = dept_obj
         employee.designation = data.get('designation')
@@ -616,8 +632,29 @@ def employee_detail(request, pk):
                 last_deduction = t
                 break
 
+    # Company-wise split of the monthly salary (HR / MD, multi-company employees only)
+    company_splits = []
+    if viewer_role in ('HR', 'MD'):
+        splits = list(employee.company_splits.select_related('mol'))
+        if len(splits) > 1:
+            structure = SalaryStructure.objects.filter(employee=employee).first()
+            gross = round((structure.total if structure else 0) or employee.emp_salary or 0, 2)
+            left = gross
+            for i, s in enumerate(splits):
+                if i == len(splits) - 1:
+                    # last row takes the remainder so shares add up exactly
+                    amount = round(left, 2)
+                else:
+                    amount = round(gross * float(s.percentage) / 100, 2)
+                    left -= amount
+                company_splits.append({
+                    'mol': s.mol, 'percentage': s.percentage, 'amount': amount,
+                    'is_primary': s.mol_id == employee.mol_id,
+                })
+
     return render(request, 'hr_de/employee_detail.html', {
         'employee': employee,
+        'company_splits': company_splits,
         'documents': documents,
         'expiry_alerts': expiry_alerts,
         'age': _years_since(employee.dob),
@@ -4780,6 +4817,7 @@ def attendance_team(request):
             'leave_type': leave_type,
             'check_in':   check_in,
             'auto_leave': auto_leave,
+            'check_out':  a.check_out if a else None,
         })
 
     return render(request, 'hr_de/attendance/team.html', {
@@ -4831,17 +4869,21 @@ def attendance_team_mark(request):
         if leave_type is None:
             return JsonResponse({'status': 'error', 'message': 'Unknown leave type.'}, status=400)
 
-    check_in = timezone.localtime().time() if status == 'present' else None
+    
     att, created = Attendance.objects.update_or_create(
         employee=employee, date=today,
         defaults={
             'status':     status,
             'leave_type': leave_type,
-            'check_in':   check_in,
             'source':     'head',
             'marked_by':  request.user,
         },
     )
+    # Stamp a time only if there is none, so machine punches are never overwritten
+    if status == 'present' and not att.check_in and not att.check_out:
+        att.check_in = timezone.localtime().time()
+        att.save(update_fields=['check_in', 'updated_at'])
+
     return JsonResponse({
         'status':      'success',
         'created':     created,
@@ -4951,6 +4993,10 @@ def attendance_grid(request):
             else:
                 status, source, check_in, lt = '', '', None, ''
 
+            check_out = a.check_out if a else None
+            missing = bool(a and a.source == 'device' and not dm['is_today']
+                           and not (a.check_in and a.check_out))
+            
             if   status == 'present': present_days += 1
             elif status == 'leave':   leave_days   += 1
             elif status == 'absent':  absent_days  += 1
@@ -4964,6 +5010,8 @@ def attendance_grid(request):
                 'is_future':  dm['is_future'],
                 'is_today':   dm['is_today'],
                 'check_in':   check_in,
+                'check_out':  check_out,
+                'missing':    missing,
             })
 
         dept_name = emp.department.name if emp.department else 'Unassigned'

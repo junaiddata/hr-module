@@ -90,6 +90,7 @@ class Employee(models.Model):
     # Personal Info
     emp_name = models.CharField(max_length=100)
     emp_id = models.CharField(max_length=20, unique=True)
+    machine_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
     photo = models.ImageField(upload_to='employee_photos/', null=True, blank=True)
 
     # Personal Details
@@ -97,6 +98,7 @@ class Employee(models.Model):
     gender = models.CharField(max_length=1, choices=GENDER_CHOICES,default='M')
     nationality = CountryField(default='IN')
     contact_number = models.CharField(max_length=20, null=True, blank=True)
+    office_contact_number = models.CharField(max_length=20, null=True, blank=True)
 
     # Job Info
     department = models.ForeignKey('Department', on_delete=models.SET_NULL, null=True, blank=True)
@@ -238,18 +240,21 @@ class Attendance(models.Model):
         ('leave',    'Leave'),
         ('holiday',  'Holiday'),
         ('week_off', 'Week Off'),
+        
     ]
     SOURCE_CHOICES = [
         ('self',       'Self check-in'),
         ('hr',         'HR entry'),
         ('head',       'Head entry'),
         ('leave_auto', 'Approved leave'),
+        ('device',     'Attendance machine'),
     ]
     employee   = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='attendances')
     date       = models.DateField()
     status     = models.CharField(max_length=20, choices=STATUS_CHOICES, default='present')
     leave_type = models.ForeignKey(LeaveType, on_delete=models.SET_NULL, null=True, blank=True)
     check_in   = models.TimeField(null=True, blank=True)
+    check_out  = models.TimeField(null=True, blank=True)
     remarks    = models.CharField(max_length=255, blank=True, default='')
     source     = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='hr')
     marked_by  = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='marked_attendances')
@@ -262,6 +267,23 @@ class Attendance(models.Model):
 
     def __str__(self):
         return f"{self.employee.emp_name} — {self.date} — {self.get_status_display()}"
+
+
+class AttendancePunch(models.Model):
+    """Raw punch from the attendance machine. Never edited."""
+    machine_id = models.CharField(max_length=20)
+    punched_at = models.DateTimeField()
+    punch_code = models.SmallIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-punched_at']
+        constraints = [
+            models.UniqueConstraint(fields=['machine_id', 'punched_at'], name='unique_machine_punch'),
+        ]
+
+    def __str__(self):
+        return f"{self.machine_id} — {self.punched_at}"
 
 
 class BirthdayWish(models.Model):
