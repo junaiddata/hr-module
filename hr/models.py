@@ -96,7 +96,7 @@ class Employee(models.Model):
     # Personal Details
     dob = models.DateField()
     gender = models.CharField(max_length=1, choices=GENDER_CHOICES,default='M')
-    nationality = CountryField(default='IN')
+    nationality = CountryField(default='IN', max_length=50)  # wider than a code so full country names fit
     contact_number = models.CharField(max_length=20, null=True, blank=True)
     office_contact_number = models.CharField(max_length=20, null=True, blank=True)
 
